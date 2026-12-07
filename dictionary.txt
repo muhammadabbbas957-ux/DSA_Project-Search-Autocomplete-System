@@ -1,0 +1,3 @@
+apple 10
+application 20
+apricot 15
