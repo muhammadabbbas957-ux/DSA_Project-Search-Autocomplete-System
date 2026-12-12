@@ -1,0 +1,6 @@
+ape 40
+apple 120
+application 95
+apply 121
+apricot 30
+banana 60
