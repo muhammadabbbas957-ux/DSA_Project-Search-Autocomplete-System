@@ -1,12 +1,7 @@
-<<<<<<< HEAD
 apple 10
 application 20
 apricot 15
-=======
-apple 120
-application 95
 apply 80
 ape 40
 apt 25
 banana 60
->>>>>>> df5daac (More functions are added to files)
