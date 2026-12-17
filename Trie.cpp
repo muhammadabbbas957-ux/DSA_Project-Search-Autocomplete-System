@@ -122,6 +122,23 @@ vector<pair<string, int>> AutocompleteTrie::suggest(const string& prefix, int k)
     reverse(result.begin(), result.end());
     return result;
 }
+
+vector<pair<string, int>> AutocompleteTrie::suggestByFrequency(int k) const {
+    vector<pair<string, int>> result;
+    if (k <= 0) return result;
+
+    MinHeap heap;
+    string prefix;
+    dfs(root, prefix, heap, k, false);
+
+    while (!heap.empty()) {
+        result.push_back({heap.top().second, heap.top().first});
+        heap.pop();
+    }
+    reverse(result.begin(), result.end());
+    return result;
+}
+
 bool AutocompleteTrie::incrementFrequency(const string& word) {
     string w = word;
     if (!normalize(w)) return false;

@@ -40,6 +40,7 @@ public:
     AutocompleteTrie();
     ~AutocompleteTrie();
     vector<pair<string, int>> suggest(const string& prefix, int k) const;
+    vector<pair<string, int>> suggestByFrequency(int k) const;
 
     AutocompleteTrie(const AutocompleteTrie&) = delete;
     AutocompleteTrie& operator=(const AutocompleteTrie&) = delete;

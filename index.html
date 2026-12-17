@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trie Autocomplete Search</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-hover: #1f2937;
+      --border: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16);
+      --success: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      transition: background 0.2s, color 0.2s;
+    }
+    header {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .pill {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover { background: var(--surface-hover); }
+    button:active { transform: scale(0.98); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: var(--accent); }
+    .btn-danger {
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, 0.35);
+    }
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 24px 60px;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .hero h1 {
+      font-size: 2rem;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+    .hero p { color: var(--muted); font-size: 0.95rem; }
+
+    /* Search box */
+    .search-wrap {
+      position: relative;
+      max-width: 660px;
+      margin: 0 auto 32px;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 6px 14px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s;
+    }
+    .search-box:focus-within { border-color: var(--accent); }
+    .search-icon {
+      color: var(--muted);
+      margin-right: 10px;
+      font-size: 1.1rem;
+      user-select: none;
+    }
+    #searchInput {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 1.08rem;
+      padding: 10px 4px;
+    }
+    .latency {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+    .clear-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 8px;
+      font-size: 1rem;
+      display: none;
+    }
+    .clear-btn.visible { display: inline-block; }
+
+    /* Dropdown */
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      z-index: 20;
+      display: none;
+    }
+    .dropdown.open { display: block; }
+    .dropdown-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 16px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .suggestion-list { list-style: none; }
+    .suggestion-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 16px;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .suggestion-item:hover,
+    .suggestion-item.active {
+      background: var(--accent-soft);
+    }
+    .word-text { font-size: 0.98rem; }
+    .word-match { font-weight: 700; color: var(--accent); }
+    .score-badge {
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: var(--surface-hover);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .empty-state {
+      padding: 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .hints {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    kbd {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: inherit;
+      font-size: 0.74rem;
+    }
+
+    /* Cards grid */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 24px;
+    }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card h2 {
+      font-size: 0.98rem;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .card h2 span { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .form-row:last-child { margin-bottom: 0; }
+    input[type="text"], input[type="number"] {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input[type="number"] { max-width: 90px; }
+    input:focus { border-color: var(--accent); }
+
+    .history-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--bg);
+      cursor: pointer;
+      font-size: 0.92rem;
+      transition: background 0.12s;
+    }
+    .history-item:hover { background: var(--accent-soft); color: var(--accent); }
+    .history-rank { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.ok { background: var(--success); color: #fff; }
+    #toast.err { background: var(--danger); color: #fff; }
+
+    /* Refined layout and focus states */
+    body {
+      background:
+        radial-gradient(ellipse at 10% 0%, rgba(79, 70, 229, 0.10), transparent 34rem),
+        radial-gradient(ellipse at 94% 8%, rgba(14, 165, 233, 0.09), transparent 28rem),
+        var(--bg);
+    }
+    [data-theme="dark"] body {
+      background:
+        radial-gradient(ellipse at 10% 0%, rgba(79, 70, 229, 0.18), transparent 34rem),
+        radial-gradient(ellipse at 94% 8%, rgba(14, 165, 233, 0.12), transparent 28rem),
+        var(--bg);
+    }
+    header { padding-top: 24px; }
+    .brand { letter-spacing: -0.02em; }
+    .pill { border: 1px solid rgba(79, 70, 229, 0.12); }
+    main { padding-top: 48px; }
+    .hero { margin-bottom: 34px; }
+    .hero h1 {
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      letter-spacing: -0.045em;
+      line-height: 1.08;
+    }
+    .hero p {
+      max-width: 620px;
+      margin: 10px auto 0;
+      line-height: 1.65;
+    }
+    .hero code {
+      color: var(--accent);
+      font-size: 0.92em;
+    }
+    .search-wrap { max-width: 720px; margin-bottom: 42px; }
+    .search-box {
+      border-width: 1px;
+      border-radius: 20px;
+      padding: 8px 16px;
+      transition: border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.10), var(--shadow);
+      transform: translateY(-1px);
+    }
+    #searchInput { min-height: 48px; font-weight: 500; }
+    #searchInput::placeholder { color: var(--muted); opacity: 0.78; }
+    .dropdown {
+      top: calc(100% + 10px);
+      border-radius: 18px;
+      border-color: rgba(148, 163, 184, 0.28);
+      box-shadow: 0 22px 55px rgba(15, 23, 42, 0.16);
+    }
+    .dropdown-header { padding: 12px 18px; }
+    .suggestion-item {
+      min-height: 48px;
+      padding: 12px 18px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .suggestion-item:last-child { border-bottom: 0; }
+    .suggestion-item.active, .suggestion-item:hover { background: var(--accent-soft); }
+    .word-text { font-weight: 500; }
+    .score-badge { padding: 4px 10px; }
+    .hints { gap: 12px 18px; margin-top: 14px; }
+    .card {
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 12px 34px rgba(15, 23, 42, 0.045);
+      transition: transform 0.18s, box-shadow 0.18s;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .card h2 { margin-bottom: 18px; }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid rgba(79, 70, 229, 0.30);
+      outline-offset: 2px;
+    }
+    @media (max-width: 540px) {
+      header { padding-inline: 16px; }
+      main { padding: 38px 16px 44px; }
+      .hero { margin-bottom: 26px; }
+      .hero h1 { font-size: 2rem; }
+      .search-wrap { margin-bottom: 30px; }
+      .search-box { border-radius: 16px; padding-inline: 11px; }
+      .latency { display: none; }
+      .card { padding: 18px; }
+      .card h2 span { font-size: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Trie Autocomplete</span>
+      <span class="pill" id="dictBadge">Loading...</span>
+    </div>
+    <div class="header-actions">
+      <button id="saveBtn" class="btn-primary">Save Dictionary</button>
+      <button id="themeBtn" title="Toggle theme">Dark</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Search Autocomplete System</h1>
+      <p>Type a prefix for live suggestions, or tap the search field while it is empty to browse popular words.</p>
+    </section>
+
+    <div class="search-wrap" id="searchWrap">
+      <div class="search-box">
+        <span class="search-icon">&#128269;</span>
+        <input id="searchInput" type="text" autocomplete="off" role="combobox"
+               aria-autocomplete="list" aria-expanded="false" aria-controls="suggestionList"
+               placeholder="Start typing a prefix (letters a-z)..." />
+        <button id="clearBtn" class="clear-btn" title="Clear">&times;</button>
+        <span id="latencyBadge" class="latency">0.00 &micro;s</span>
+      </div>
+
+      <div class="dropdown" id="dropdown">
+        <div class="dropdown-header">
+          <span id="modeLabel">Top Suggestions</span>
+          <span id="countLabel">0 matches</span>
+        </div>
+        <ul class="suggestion-list" id="suggestionList" role="listbox" aria-label="Search suggestions"></ul>
+      </div>
+
+      <div class="hints">
+        <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Navigate</span>
+        <span><kbd>Enter</kbd> Select / Search</span>
+        <span><kbd>Tab</kbd> Autocomplete</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Dictionary Manager <span>Trie Operations</span></h2>
+
+        <form id="insertForm" class="form-row">
+          <input id="insertWord" type="text" placeholder="Insert word (a-z)" required />
+          <input id="insertFreq" type="number" min="1" value="1" title="Frequency" />
+          <button type="submit" class="btn-primary">Insert</button>
+        </form>
+
+        <form id="lookupForm" class="form-row">
+          <input id="lookupWord" type="text" placeholder="Exact word lookup..." required />
+          <button type="submit">Check</button>
+        </form>
+
+        <form id="deleteForm" class="form-row">
+          <input id="deleteWord" type="text" placeholder="Delete word..." required />
+          <button type="submit" class="btn-danger">Delete</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Recent Searches <span>Stack (max 5)</span></h2>
+        <ul class="history-list" id="historyList">
+          <li class="empty-state">No recent searches yet.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+    const searchInput    = document.getElementById("searchInput");
+    const clearBtn       = document.getElementById("clearBtn");
+    const dropdown       = document.getElementById("dropdown");
+    const suggestionList = document.getElementById("suggestionList");
+    const modeLabel      = document.getElementById("modeLabel");
+    const countLabel     = document.getElementById("countLabel");
+    const latencyBadge   = document.getElementById("latencyBadge");
+    const dictBadge      = document.getElementById("dictBadge");
+    const historyList    = document.getElementById("historyList");
+    const toastEl        = document.getElementById("toast");
+
+    let currentSuggestions = [];
+    let activeIndex = -1;
+    let toastTimer = null;
+    let latestSuggestionRequest = 0;
+    let pendingPrefix = null;
+
+    function setDropdownOpen(open) {
+      dropdown.classList.toggle("open", open);
+      searchInput.setAttribute("aria-expanded", String(open));
+    }
+
+    function showToast(msg, type = "") {
+      toastEl.textContent = msg;
+      toastEl.className = "show " + type;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.className = ""; }, 2600);
+    }
+
+    function renderHistory(items) {
+      if (!items || items.length === 0) {
+        historyList.innerHTML = '<li class="empty-state">No recent searches yet.</li>';
+        return;
+      }
+      historyList.innerHTML = items.map((w, i) => `
+        <li class="history-item" data-word="${w}">
+          <span>${w}</span>
+          <span class="history-rank">#${i + 1}</span>
+        </li>
+      `).join("");
+      historyList.querySelectorAll(".history-item").forEach(li => {
+        li.addEventListener("click", () => {
+          searchInput.value = li.dataset.word;
+          clearBtn.classList.add("visible");
+          fetchSuggestions(li.dataset.word);
+          searchInput.focus();
+        });
+      });
+    }
+
+    function renderSuggestions(data) {
+      currentSuggestions = data.suggestions || [];
+      activeIndex = -1;
+      latencyBadge.textContent = `${Number(data.time_us || 0).toFixed(2)} \u00B5s`;
+
+      if (!data.valid) {
+        modeLabel.textContent = "Invalid Input";
+        countLabel.textContent = "a-z only";
+        suggestionList.innerHTML = '<li class="empty-state">Use letters a&ndash;z only.</li>';
+        setDropdownOpen(true);
+        return;
+      }
+
+      const isMostSearched = data.mode === "most_searched";
+      const isPopularFallback = data.mode === "popular_fallback";
+      modeLabel.textContent = isMostSearched
+        ? "Most Searched Words"
+        : isPopularFallback ? "Popular Dictionary Words" : "Top Suggestions";
+      countLabel.textContent = `${currentSuggestions.length} match${currentSuggestions.length === 1 ? "" : "es"}`;
+
+      if (currentSuggestions.length === 0) {
+        suggestionList.innerHTML = isMostSearched
+          ? '<li class="empty-state">No words searched yet. Type a prefix to begin.</li>'
+          : isPopularFallback
+            ? '<li class="empty-state">No words are available in the dictionary yet.</li>'
+            : `<li class="empty-state">No suggestions found for "${data.prefix}".</li>`;
+        setDropdownOpen(true);
+        return;
+      }
+
+      const pLen = data.prefix.length;
+      suggestionList.innerHTML = currentSuggestions.map((item, idx) => {
+        const matched = item.word.slice(0, pLen);
+        const rest    = item.word.slice(pLen);
+        const label = isMostSearched ? `${item.score} searches` : `freq ${item.score}`;
+        return `
+          <li class="suggestion-item" id="suggestion-${idx}" role="option" aria-selected="false" data-index="${idx}">
+            <span class="word-text"><span class="word-match">${matched}</span>${rest}</span>
+            <span class="score-badge">${label}</span>
+          </li>
+        `;
+      }).join("");
+
+      suggestionList.querySelectorAll(".suggestion-item").forEach(li => {
+        li.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          selectSuggestion(Number(li.dataset.index));
+        });
+      });
+
+      setDropdownOpen(true);
+    }
+
+    async function fetchSuggestions(prefix) {
+      const cleanPrefix = prefix.trim();
+      if (pendingPrefix === cleanPrefix) return;
+      const requestId = ++latestSuggestionRequest;
+      pendingPrefix = cleanPrefix;
+      try {
+        const res = await fetch(`/api/suggest?prefix=${encodeURIComponent(cleanPrefix)}&k=5`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (requestId === latestSuggestionRequest) renderSuggestions(data);
+      } catch (error) {
+        if (requestId !== latestSuggestionRequest) return;
+        currentSuggestions = [];
+        modeLabel.textContent = "Search server unavailable";
+        countLabel.textContent = "offline";
+        suggestionList.innerHTML = '<li class="empty-state">Start the C++ server, then reload this page.</li>';
+        setDropdownOpen(true);
+      } finally {
+        if (requestId === latestSuggestionRequest) pendingPrefix = null;
+      }
+    }
+
+    async function selectSuggestion(index) {
+      const item = currentSuggestions[index];
+      if (!item) return;
+      searchInput.value = item.word;
+      clearBtn.classList.add("visible");
+      const res = await fetch(`/api/select?word=${encodeURIComponent(item.word)}`, { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        renderHistory(data.history);
+        showToast(`Selected "${item.word}" (frequency boosted)`, "ok");
+        fetchSuggestions(item.word);
+      }
+    }
+
+    async function exactSearch(word) {
+      const res = await fetch(`/api/search?word=${encodeURIComponent(word.trim())}`, { method: "POST" });
+      const data = await res.json();
+      if (!data.valid) {
+        showToast("Invalid word. Use letters a-z only.", "err");
+      } else if (data.found) {
+        renderHistory(data.history);
+        showToast(`"${data.word}" exists in dictionary`, "ok");
+      } else {
+        showToast(`"${data.word}" not found`, "err");
+      }
+    }
+
+    function updateActiveHighlight() {
+      const items = suggestionList.querySelectorAll(".suggestion-item");
+      items.forEach((el, i) => {
+        const active = i === activeIndex;
+        el.classList.toggle("active", active);
+        el.setAttribute("aria-selected", String(active));
+      });
+      searchInput.setAttribute("aria-activedescendant", activeIndex >= 0 ? `suggestion-${activeIndex}` : "");
+    }
+
+    // Input events
+    searchInput.addEventListener("input", () => {
+      clearBtn.classList.toggle("visible", searchInput.value.length > 0);
+      fetchSuggestions(searchInput.value);
+    });
+
+    searchInput.addEventListener("focus", () => {
+      fetchSuggestions(searchInput.value);
+    });
+
+    searchInput.addEventListener("click", () => {
+      if (!dropdown.classList.contains("open")) fetchSuggestions(searchInput.value);
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (currentSuggestions.length === 0) return;
+        activeIndex = (activeIndex + 1) % currentSuggestions.length;
+        updateActiveHighlight();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (currentSuggestions.length === 0) return;
+        activeIndex = (activeIndex - 1 + currentSuggestions.length) % currentSuggestions.length;
+        updateActiveHighlight();
+      } else if (e.key === "Tab" && currentSuggestions.length > 0) {
+        e.preventDefault();
+        const pick = activeIndex >= 0 ? activeIndex : 0;
+        searchInput.value = currentSuggestions[pick].word;
+        clearBtn.classList.add("visible");
+        fetchSuggestions(searchInput.value);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (activeIndex >= 0) {
+          selectSuggestion(activeIndex);
+        } else if (searchInput.value.trim()) {
+          exactSearch(searchInput.value);
+        }
+      } else if (e.key === "Escape") {
+        setDropdownOpen(false);
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      clearBtn.classList.remove("visible");
+      searchInput.focus();
+      fetchSuggestions("");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!document.getElementById("searchWrap").contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    });
+
+    // Dictionary forms
+    document.getElementById("insertForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const word = document.getElementById("insertWord").value.trim();
+      const freq = document.getElementById("insertFreq").value || "1";
+      const res = await fetch(`/api/insert?word=${encodeURIComponent(word)}&freq=${encodeURIComponent(freq)}`, { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`Inserted "${word}" (freq +${data.freq})`, "ok");
+        document.getElementById("insertWord").value = "";
+        if (dropdown.classList.contains("open")) fetchSuggestions(searchInput.value);
+      } else {
+        showToast("Invalid word. Use letters a-z only.", "err");
+      }
+    });
+
+    document.getElementById("lookupForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const word = document.getElementById("lookupWord").value.trim();
+      await exactSearch(word);
+    });
+
+    document.getElementById("deleteForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const word = document.getElementById("deleteWord").value.trim();
+      const res = await fetch(`/api/delete?word=${encodeURIComponent(word)}`, { method: "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(`Deleted "${word}"`, "ok");
+        document.getElementById("deleteWord").value = "";
+        if (dropdown.classList.contains("open")) fetchSuggestions(searchInput.value);
+      } else {
+        showToast(`"${word}" not found`, "err");
+      }
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const res = await fetch("/api/save", { method: "POST" });
+      const data = await res.json();
+      if (data.ok) showToast(`Saved dictionary to ${data.file}`, "ok");
+      else showToast("Could not save dictionary", "err");
+    });
+
+    // Theme toggle
+    const themeBtn = document.getElementById("themeBtn");
+    themeBtn.addEventListener("click", () => {
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+      themeBtn.textContent = dark ? "Dark" : "Light";
+    });
+
+    // Initial load
+    async function init() {
+      const res = await fetch("/api/info");
+      const data = await res.json();
+      dictBadge.textContent = `${data.loaded.toLocaleString()} words (${data.source})`;
+      renderHistory(data.history);
+    }
+    init();
+  </script>
+</body>
+</html>
