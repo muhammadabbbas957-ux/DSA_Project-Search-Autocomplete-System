@@ -72,9 +72,11 @@ int main() {
                 break;
             }
             vector<pair<string, int>> res = trie.suggest(prefix, K);
-            if (res.empty()) {
-                cout << "No suggestions found for \"" << prefix << "\".\n";
-            } else {
+           if (res.empty()) {
+                if (prefix.empty()) cout << "No words searched yet.\n";
+                else cout << "No suggestions found for \"" << prefix << "\".\n";
+            }
+             else {
                 if (prefix.empty()) cout << "Most searched words:\n";
                 else cout << "Top " << res.size() << " suggestions:\n";
                 printSuggestions(res);
@@ -97,7 +99,7 @@ int main() {
                 cout << "Invalid word. Use letters a-z only.\n";
                 break;
             }
-            if (trie.search(word)) cout << "\"" << word << "\" exists in the dictionary.\n";
+            if (trie.recordSearch(word)) cout << "\"" << word << "\" exists in the dictionary.\n";
             else cout << "\"" << word << "\" not found.\n";
             break;
         }
@@ -114,8 +116,9 @@ int main() {
                 break;
             }
             vector<pair<string, int>> res = trie.suggest(prefix, K);
-            if (res.empty()) {
-                cout << "No suggestions found for \"" << prefix << "\".\n";
+           if (res.empty()) {
+                if (prefix.empty()) cout << "No words searched yet.\n";
+                else cout << "No suggestions found for \"" << prefix << "\".\n";
                 break;
             }
             printSuggestions(res);

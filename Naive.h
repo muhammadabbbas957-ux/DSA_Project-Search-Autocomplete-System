@@ -46,6 +46,9 @@ public:
         for (auto& p : words)
             if (p.first == word) { p.second++; return; }
     }
+    void addUnchecked(const string& word, int freq) {
+        words.push_back({word, freq});
+    }
 };
 
 #endif

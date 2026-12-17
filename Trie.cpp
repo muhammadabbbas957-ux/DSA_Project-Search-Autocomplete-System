@@ -2,8 +2,9 @@
 #include <fstream>
 #include <cctype>
 #include<algorithm>
+#include <sstream>
 
-TrieNode::TrieNode() : isEndOfWord(false), frequency(0) {
+TrieNode::TrieNode() : isEndOfWord(false), frequency(0), searchCount(0) {
     for (int i = 0; i < 26; i++) children[i] = nullptr;
 }
 
@@ -68,22 +69,30 @@ int AutocompleteTrie::loadFromFile(const string& filename) {
     ifstream file(filename);
     if (!file) return -1;
 
-    string word;
-    int freq, count = 0;
-    while (file >> word >> freq)
-        if (insert(word, freq)) count++;
+    string line;
+    int count = 0;
+    while (getline(file, line)) {
+        istringstream in(line);
+        string word;
+        int freq, searches = 0;
+        if (!(in >> word >> freq) || !insert(word, freq)) continue;
+        in >> searches;
+        normalize(word);
+        findNode(word)->searchCount = searches;
+        count++;
+    }
     return count;
 }
-
-void AutocompleteTrie::dfs(TrieNode* node, string& cur, MinHeap& heap, int k) const {
-    if (node->isEndOfWord) {
-        heap.push({node->frequency, cur});
+void AutocompleteTrie::dfs(TrieNode* node, string& cur, MinHeap& heap, int k, bool bySearches) const {
+    int score = bySearches ? node->searchCount : node->frequency;
+    if (node->isEndOfWord && (!bySearches || score > 0)) {
+        heap.push({score, cur});
         if ((int)heap.size() > k) heap.pop();
     }
     for (int i = 0; i < 26; i++) {
         if (node->children[i]) {
             cur.push_back('a' + i);
-            dfs(node->children[i], cur, heap, k);
+            dfs(node->children[i], cur, heap, k, bySearches);
             cur.pop_back();
         }
     }
@@ -102,7 +111,7 @@ vector<pair<string, int>> AutocompleteTrie::suggest(const string& prefix, int k)
     }
 
     MinHeap heap;
-    dfs(node, p, heap, k);
+    dfs(node, p, heap, k, p.empty());
 
     // The heap pops worst-first, so reversing gives best-first:
     // highest frequency first, ties in alphabetical order.
@@ -119,12 +128,22 @@ bool AutocompleteTrie::incrementFrequency(const string& word) {
     TrieNode* node = findNode(w);
     if (!node || !node->isEndOfWord) return false;
     node->frequency++;
+    node->searchCount++;
     return true;
 }
 static bool hasChildren(const TrieNode* node) {
     for (int i = 0; i < 26; i++)
         if (node->children[i]) return true;
     return false;
+}
+
+bool AutocompleteTrie::recordSearch(const string& word) {
+    string w = word;
+    if (!normalize(w)) return false;
+    TrieNode* node = findNode(w);
+    if (!node || !node->isEndOfWord) return false;
+    node->searchCount++;
+    return true;
 }
 
 // Returns true if 'node' can be freed by its parent.
@@ -135,6 +154,7 @@ bool AutocompleteTrie::removeHelper(TrieNode* node, const string& word, size_t d
         if (!node->isEndOfWord) return false;
         node->isEndOfWord = false;
         node->frequency = 0;
+        node->searchCount = 0;
         return !hasChildren(node);
     }
 
@@ -157,8 +177,8 @@ bool AutocompleteTrie::remove(const string& word) {
     return true;
 }
 void AutocompleteTrie::saveHelper(TrieNode* node, string& cur, ofstream& out) const {
-    if (node->isEndOfWord)
-        out << cur << " " << node->frequency << "\n";
+    if (node->isEndOfWord)   
+    out << cur << " " << node->frequency << " " << node->searchCount << "\n";
     for (int i = 0; i < 26; i++) {
         if (node->children[i]) {
             cur.push_back('a' + i);

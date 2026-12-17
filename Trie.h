@@ -12,6 +12,7 @@ struct TrieNode {
     TrieNode* children[26];
     bool isEndOfWord;
     int frequency;
+    int searchCount;
 
     TrieNode();
 };
@@ -33,7 +34,7 @@ class AutocompleteTrie {
     typedef priority_queue<pair<int, string>,
                            vector<pair<int, string>>, Cmp> MinHeap;
 
-    void dfs(TrieNode* node, string& cur, MinHeap& heap, int k) const;
+   void dfs(TrieNode* node, string& cur, MinHeap& heap, int k, bool bySearches) const;
 
 public:
     AutocompleteTrie();
@@ -50,6 +51,7 @@ public:
     bool incrementFrequency(const string& word);     // false if word not found
     bool remove(const string& word);                 // false if word not found
     bool saveToFile(const string& filename) const;   // false if file can't be written
+    bool recordSearch(const string& word);
 };
 
 // Lowercases s; returns false if s is empty or has characters outside a-z.
