@@ -3,12 +3,56 @@
 
 #include <vector>
 #include <string>
-#include <algorithm>
 using namespace std;
 
 class NaiveAutocomplete {
     vector<pair<string, int>> words;   // (word, frequency)
 
+    typedef pair<int, string> Match;
+    typedef vector<Match> MatchList;
+
+    static bool comesBefore(const Match& a, const Match& b) {
+        if (a.first != b.first) return a.first > b.first;
+        return a.second < b.second;
+    }
+
+    // Merge the already sorted ranges [first, middle) and [middle, last).
+    static void mergeRanges(MatchList& items, MatchList& buffer,
+                            size_t first, size_t middle, size_t last) {
+        size_t left = first;
+        size_t right = middle;
+        size_t output = first;
+
+        while (left < middle && right < last) {
+            // Taking the left item on equality keeps the merge stable.
+            if (comesBefore(items[right], items[left]))
+                buffer[output++] = items[right++];
+            else
+                buffer[output++] = items[left++];
+        }
+
+        while (left < middle) buffer[output++] = items[left++];
+        while (right < last) buffer[output++] = items[right++];
+
+        for (size_t i = first; i < last; i++)
+            items[i] = buffer[i];
+    }
+
+    static void mergeSortRange(MatchList& items, MatchList& buffer,
+                               size_t first, size_t last) {
+        if (last - first <= 1) return;
+
+        size_t middle = first + (last - first) / 2;
+        mergeSortRange(items, buffer, first, middle);
+        mergeSortRange(items, buffer, middle, last);
+        mergeRanges(items, buffer, first, middle, last);
+    }
+
+    static void mergeSortMatches(MatchList& items) {
+        if (items.size() < 2) return;
+        MatchList buffer(items.size());
+        mergeSortRange(items, buffer, 0, items.size());
+    }
     static bool startsWith(const string& w, const string& prefix) {
         if (prefix.size() > w.size()) return false;
         for (size_t i = 0; i < prefix.size(); i++)
@@ -30,11 +74,7 @@ public:
             if (startsWith(p.first, prefix))
                 matches.push_back({p.second, p.first});
 
-        sort(matches.begin(), matches.end(),
-             [](const pair<int, string>& a, const pair<int, string>& b) {
-                 if (a.first != b.first) return a.first > b.first;
-                 return a.second < b.second;
-             });
+        mergeSortMatches(matches);
 
         vector<string> result;
         for (int i = 0; i < (int)matches.size() && i < k; i++)

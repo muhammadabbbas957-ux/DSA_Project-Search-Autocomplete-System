@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Search Autocomplete Project Walkthrough</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f2fb;
+  --panel: #fff;
+  --panel-2: #faf9ff;
+  --ink: #201c35;
+  --muted: #625d78;
+  --line: #dedbed;
+  --accent: #5949d6;
+  --accent-soft: #ece9ff;
+  --green: #18845f;
+  --green-soft: #def4e9;
+  --amber: #a85b10;
+  --amber-soft: #fff0d8;
+  --rose: #b6385d;
+  --rose-soft: #ffe5ec;
+  --shadow: 0 14px 38px -24px rgba(28, 22, 58, .4);
+  --mono: "Cascadia Code", Consolas, "Courier New", monospace;
+  --sans: "Segoe UI", system-ui, sans-serif;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #171522;
+  --panel: #211e30;
+  --panel-2: #29263b;
+  --ink: #f4f1ff;
+  --muted: #c1bdd2;
+  --line: #403b57;
+  --accent: #b0a5ff;
+  --accent-soft: #363052;
+  --green: #62d1a3;
+  --green-soft: #1f4038;
+  --amber: #f2b462;
+  --amber-soft: #48351f;
+  --rose: #ff8eaa;
+  --rose-soft: #482634;
+  --shadow: 0 14px 38px -24px rgba(0, 0, 0, .75);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 36rem),
+    var(--bg);
+  font: 15px/1.5 var(--sans);
+}
+button, select { font: inherit; }
+button:focus-visible, select:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: 2px;
+}
+.app { width: min(1440px, 100%); margin: 0 auto; padding: 16px clamp(12px, 2.2vw, 28px) 24px; }
+.topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.brand { flex: 1 1 250px; min-width: 0; }
+.brand h1 { margin: 0; font-size: clamp(1.1rem, 2vw, 1.45rem); letter-spacing: -.03em; }
+.brand p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; }
+.top-actions { display: flex; gap: 8px; align-items: center; }
+.quiet-button {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+  color: var(--ink); padding: 8px 11px; cursor: pointer;
+}
+.quiet-button:hover { border-color: var(--accent); }
+.scope {
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  border-radius: 999px; background: var(--accent-soft); color: var(--ink);
+  padding: 5px 10px; font-size: .77rem; font-weight: 700; white-space: nowrap;
+}
+.module-nav { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 14px; }
+.module-tab {
+  border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--muted); padding: 7px 12px; font-size: .86rem; font-weight: 650;
+  cursor: pointer; transition: background .18s, border-color .18s, color .18s;
+}
+.module-tab:hover { border-color: var(--accent); color: var(--ink); }
+.module-tab[aria-selected="true"] { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.lesson-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin: 8px 0 12px; }
+.lesson-heading h2 { margin: 0; font-size: clamp(1.3rem, 2.7vw, 1.9rem); line-height: 1.18; letter-spacing: -.035em; }
+.lesson-heading p { max-width: 850px; color: var(--muted); margin: 6px 0 0; }
+.step-pill { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); padding: 6px 10px; font: .78rem var(--mono); color: var(--muted); }
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow); min-width: 0;
+}
+.source-panel { margin-bottom: 12px; overflow: hidden; }
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2);
+}
+.panel-head h3 { margin: 0; font-size: .88rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.source-file { color: var(--muted); font: .76rem var(--mono); overflow-wrap: anywhere; text-align: right; }
+.codebox { max-height: 245px; overflow: auto; padding: 10px 12px; background: var(--panel); }
+.code-line {
+  display: block; min-height: 1.55em; padding: 1px 7px; border-radius: 5px;
+  color: var(--muted); white-space: pre; font: clamp(.75rem, 1.2vw, .88rem)/1.55 var(--mono);
+  transition: background .2s, color .2s;
+}
+.code-line.current { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+.line-no { display: inline-block; width: 2.3em; opacity: .55; user-select: none; }
+.workbench { display: grid; grid-template-columns: minmax(260px, .78fr) minmax(0, 1.45fr); gap: 12px; }
+.execution-panel, .visual-panel { overflow: hidden; }
+.execution-body { padding: 12px; min-height: 230px; }
+.frames { display: flex; flex-direction: column-reverse; gap: 7px; min-height: 180px; }
+.frame {
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
+  padding: 9px 11px; font: .83rem/1.35 var(--mono); color: var(--muted);
+  animation: riseIn .22s ease both;
+  animation: riseIn .22s ease both;
+}
+.frame.active { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+.frame.returned { border-color: color-mix(in srgb, var(--green) 55%, var(--line)); color: var(--green); }
+.frame-number { float: right; opacity: .65; font-size: .72rem; }
+.execution-note { margin: 10px 2px 0; color: var(--muted); font-size: .84rem; }
+.visual-body { padding: 12px; min-height: 250px; }
+.scene-kicker { margin: 0 0 9px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.subgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.subpanel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 10px; }
+.subpanel h4 { margin: 0 0 7px; font-size: .83rem; }
+.subpanel p { margin: 5px 0 0; color: var(--muted); font-size: .8rem; }
+.path-line { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; padding: 9px 4px; }
+.path-node { min-width: 34px; text-align: center; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); padding: 5px 8px; font: .82rem var(--mono); }
+.path-node.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.path-arrow { color: var(--muted); }
+.trie-svg { display: block; width: 100%; min-height: 190px; max-height: 295px; }
+.trie-edge { stroke: color-mix(in srgb, var(--muted) 68%, var(--panel)); stroke-width: 2; }
+.trie-node circle { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.trie-node text { fill: var(--ink); font: 700 13px var(--mono); text-anchor: middle; dominant-baseline: central; }
+.trie-node.root text { font-size: 9px; }
+.trie-node.path circle { stroke: var(--accent); stroke-width: 3; }
+.trie-node.current circle { fill: var(--accent); stroke: var(--accent); }
+.trie-node.current text { fill: var(--panel); }
+.trie-node.terminal circle { stroke: var(--green); }
+.end-mark { fill: var(--green) !important; font: 700 10px var(--sans) !important; }
+.tree-legend { display: flex; flex-wrap: wrap; gap: 10px; color: var(--muted); font-size: .76rem; }
+.legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: 0; background: var(--accent); }
+.legend-dot.term { background: var(--green); }
+.token-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; }
+.token {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); padding: 4px 8px; font: .77rem var(--mono);
+  animation: riseIn .2s ease both;
+  animation: riseIn .2s ease both;
+}
+.token.current { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.token.evicted { border-color: var(--rose); background: var(--rose-soft); color: var(--ink); }
+.token .score { color: var(--muted); font-size: .7rem; }
+.heap-svg { display: block; width: 100%; height: auto; min-height: 140px; }
+.heap-edge { stroke: color-mix(in srgb, var(--muted) 68%, var(--panel)); stroke-width: 2; }
+.heap-node circle { fill: var(--panel); stroke: var(--line); stroke-width: 2; }
+.heap-node.root circle { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 3; }
+.heap-word { fill: var(--ink); font: 700 11px var(--mono); text-anchor: middle; }
+.heap-score { fill: var(--muted); font: 10px var(--mono); text-anchor: middle; }
+.heap-empty { fill: var(--muted); font: 13px var(--sans); text-anchor: middle; }
+.result-list { display: grid; gap: 5px; margin: 0; padding-left: 23px; }
+.result-list li { padding: 3px 7px; border-radius: 6px; font: .8rem var(--mono); }
+.result-list li:first-child { background: var(--green-soft); color: var(--green); }
+.flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 9px; }
+.flow-node {
+  min-height: 82px; padding: 11px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel-2); position: relative;
+  animation: riseIn .2s ease both;
+  animation: riseIn .2s ease both;
+}
+.flow-node.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.flow-node.done { border-color: color-mix(in srgb, var(--green) 50%, var(--line)); }
+.flow-node strong { display: block; margin-bottom: 3px; font: .82rem var(--mono); }
+.flow-node span { color: var(--muted); font-size: .78rem; }
+.route-map { display: grid; gap: 10px; }
+.route-row { display: grid; grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr); align-items: center; gap: 4px; }
+.route-card { min-height: 78px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel-2); }
+.route-card.active { border-color: var(--accent); background: var(--accent-soft); }
+.route-card strong { display: block; font: .82rem var(--mono); }
+.route-card small { display: block; margin-top: 3px; color: var(--muted); }
+.route-arrow { text-align: center; color: var(--muted); font-size: 1.2rem; }
+.flow-caption { margin: 9px 0 0; color: var(--muted); font-size: .82rem; }
+.counter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.counter-card { padding: 16px 12px; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.counter-card strong { display: block; font: 700 2rem var(--mono); }
+.counter-card span { display: block; color: var(--muted); font-size: .8rem; }
+.counter-card.changed { border-color: var(--accent); background: var(--accent-soft); }
+.array-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.array-cell { min-height: 61px; position: relative; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); font: .75rem var(--mono); overflow-wrap: anywhere; text-align: center; padding: 4px; }
+.array-cell .idx { position: absolute; top: 3px; left: 5px; color: var(--muted); font-size: .62rem; }
+.array-cell.oldest { border-color: var(--amber); }
+.array-cell.newest { border-color: var(--accent); background: var(--accent-soft); }
+.history-output { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+.history-output span { border-radius: 999px; padding: 4px 8px; background: var(--green-soft); color: var(--green); font: .75rem var(--mono); }
+.scan-list { display: grid; gap: 5px; }
+.scan-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); font: .78rem var(--mono); }
+.scan-row.current { border-color: var(--accent); background: var(--accent-soft); }
+.scan-row.hit .match-mark { color: var(--green); font-weight: 800; }
+.scan-row.miss .match-mark { color: var(--rose); font-weight: 800; }
+.scan-index { color: var(--muted); }
+.bars { display: grid; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 125px minmax(0, 1fr); gap: 10px; align-items: center; }
+.bar-label { font: .75rem var(--mono); overflow-wrap: anywhere; }
+.bar-track { min-height: 24px; border-radius: 7px; background: color-mix(in srgb, var(--muted) 14%, var(--panel)); overflow: hidden; }
+.bar-fill { min-height: 24px; border-radius: 7px; background: var(--accent); transition: width .35s; }
+.bar-fill.naive { background: var(--amber); }
+.formula { border-left: 3px solid var(--accent); padding: 7px 10px; margin: 7px 0; background: var(--panel); font: .79rem var(--mono); overflow-wrap: anywhere; }
+.notice { padding: 9px 10px; border-radius: 9px; background: var(--amber-soft); color: var(--ink); font-size: .8rem; }
+.narrator {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); box-shadow: var(--shadow);
+}
+.narration { margin: 0; min-height: 2.9em; font-size: .97rem; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.control-button {
+  min-width: 38px; min-height: 38px; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--panel-2); color: var(--ink); font-weight: 700; cursor: pointer;
+}
+.control-button:hover { border-color: var(--accent); }
+.control-button.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+.control-button:disabled { opacity: .4; cursor: not-allowed; }
+.speed-label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: .75rem; }
+.speed-label select { min-height: 36px; max-width: 98px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); padding: 4px 6px; }
+.complexity { margin: 9px 3px 0; color: var(--muted); font-size: .8rem; }
+.complexity strong { color: var(--ink); }
+.callout { color: var(--muted); font-size: .8rem; }
+.callout strong { color: var(--ink); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+@keyframes riseIn { from { opacity: .55; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 860px) {
+  .workbench { grid-template-columns: 1fr; }
+  .execution-body { min-height: 150px; }
+  .frames { min-height: 105px; }
+}
+@media (max-width: 580px) {
+  .app { padding-inline: 10px; }
+  .lesson-heading { display: block; }
+  .step-pill { display: inline-block; margin-top: 8px; }
+  .narrator { grid-template-columns: 1fr; }
+  .controls { justify-content: flex-start; }
+  .route-row { grid-template-columns: 1fr; }
+  .route-arrow { transform: rotate(90deg); line-height: 1; }
+  .subgrid { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 96px minmax(0, 1fr); }
+}
+@media (pointer: coarse) {
+  .control-button, .quiet-button, .module-tab { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Search Autocomplete System</h1>
+      <p>Understand the code by following its state, calls, and results.</p>
+    </div>
+    <span class="scope">Person 2 · Suggestions · History · Speed</span>
+    <div class="top-actions">
+      <button class="quiet-button" id="themeBtn" type="button" aria-label="Toggle dark theme">Dark theme</button>
+    </div>
+  </header>
+
+  <nav class="module-nav" id="moduleNav" role="tablist" aria-label="Walkthrough modules"></nav>
+
+  <main id="lessonPanel" role="tabpanel">
+    <div class="lesson-heading">
+      <div>
+        <h2 id="moduleTitle"></h2>
+        <p id="moduleDescription"></p>
+      </div>
+      <span class="step-pill" id="stepCount" aria-live="polite"></span>
+    </div>
+
+    <section class="panel source-panel" aria-label="Relevant C++ source">
+      <div class="panel-head">
+        <h3 id="codeHeading">Relevant code</h3>
+        <span class="source-file" id="sourceFile"></span>
+      </div>
+      <pre class="codebox" id="codebox" tabindex="0" aria-label="Code excerpt with current line highlighted"></pre>
+    </section>
+
+    <div class="workbench">
+      <section class="panel execution-panel" aria-label="Execution trace">
+        <div class="panel-head">
+          <h3 id="executionTitle">Call stack</h3>
+          <span class="source-file" id="executionHint"></span>
+        </div>
+        <div class="execution-body">
+          <div class="frames" id="frames"></div>
+          <p class="execution-note" id="executionNote"></p>
+        </div>
+      </section>
+
+      <section class="panel visual-panel" aria-label="Algorithm state">
+        <div class="panel-head">
+          <h3 id="visualTitle">Data structure state</h3>
+          <span class="source-file" id="visualHint"></span>
+        </div>
+        <div class="visual-body" id="visualStage" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <footer class="narrator">
+      <p class="narration" id="narration" aria-live="polite"></p>
+      <div class="controls" aria-label="Walkthrough controls">
+        <button class="control-button" id="restartBtn" type="button" aria-label="Restart module" title="Restart">↺</button>
+        <button class="control-button" id="prevBtn" type="button" aria-label="Previous step" title="Previous">◀</button>
+        <button class="control-button primary" id="playBtn" type="button" aria-label="Play animation" title="Play">▶</button>
+        <button class="control-button" id="nextBtn" type="button" aria-label="Next step" title="Next">▶</button>
+        <label class="speed-label">Speed
+          <select id="speedSelect" aria-label="Animation speed">
+            <option value="3200">Slow</option>
+            <option value="2100" selected>Normal</option>
+            <option value="1100">Fast</option>
+          </select>
+        </label>
+      </div>
+    </footer>
+    <p class="complexity" id="complexity"></p>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = function (id) { return document.getElementById(id); };
+  const K = 5;
+  const sampleWords = [
+    { word: "ape", score: 4 },
+    { word: "app", score: 2 },
+    { word: "apple", score: 8 },
+    { word: "apply", score: 5 },
+    { word: "april", score: 7 },
+    { word: "apron", score: 7 },
+    { word: "apt", score: 3 },
+    { word: "bat", score: 9 }
+  ];
+
+  function esc(value) {
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function cloneHeapItem(item) { return { word: item.word, score: item.score }; }
+  function isHeapRootPriority(a, b) {
+    if (a.score !== b.score) return a.score < b.score;
+    return a.word > b.word;
+  }
+  function heapPush(heap, item) {
+    heap.push(cloneHeapItem(item));
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parent = Math.floor((i - 1) / 2);
+      if (!isHeapRootPriority(heap[i], heap[parent])) break;
+      const tmp = heap[i]; heap[i] = heap[parent]; heap[parent] = tmp;
+      i = parent;
+    }
+  }
+  function heapPop(heap) {
+    if (!heap.length) return null;
+    const root = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      while (true) {
+        const left = i * 2 + 1;
+        const right = left + 1;
+        let best = i;
+        if (left < heap.length && isHeapRootPriority(heap[left], heap[best])) best = left;
+        if (right < heap.length && isHeapRootPriority(heap[right], heap[best])) best = right;
+        if (best === i) break;
+        const tmp = heap[i]; heap[i] = heap[best]; heap[best] = tmp;
+        i = best;
+      }
+    }
+    return cloneHeapItem(root);
+  }
+  function sortBestFirst(items) {
+    return items.slice().sort(function (a, b) {
+      if (a.score !== b.score) return b.score - a.score;
+      return a.word.localeCompare(b.word);
+    });
+  }
+  function heapSnapshots() {
+    const candidates = sampleWords.filter(function (item) { return item.word.indexOf("ap") === 0; });
+    const heap = [];
+    const seen = [];
+    const snapshots = [];
+    candidates.forEach(function (item) {
+      heapPush(heap, item);
+      seen.push(cloneHeapItem(item));
+      let evicted = null;
+      if (heap.length > K) evicted = heapPop(heap);
+      snapshots.push({ seen: seen.slice(), heap: heap.map(cloneHeapItem), current: cloneHeapItem(item), evicted: evicted });
+    });
+    return snapshots;
+  }
+
+  const suggestCode = [
+    "vector<pair<string, int>> suggest(const string& prefix, int k) const {",
+    "    vector<pair<string, int>> result;",
+    "    if (k <= 0) return result;",
+    "    string p = prefix;",
+    "    TrieNode* node = root;",
+    "    if (!p.empty()) {",
+    "        if (!normalize(p)) return result;",
+    "        node = findNode(p);",
+    "        if (!node) return result;",
+    "    }",
+    "    MinHeap heap;",
+    "    dfs(node, p, heap, k, p.empty());",
+    "    while (!heap.empty()) {",
+    "        result.push_back({heap.top().second, heap.top().first});",
+    "        heap.pop();",
+    "    }",
+    "    reverse(result.begin(), result.end());",
+    "    return result;",
+    "}"
+  ].join("\n");
+
+  const dfsCode = [
+    "void dfs(TrieNode* node, string& cur, MinHeap& heap, int k, bool bySearches) const {",
+    "    int score = bySearches ? node->searchCount : node->frequency;",
+    "    if (node->isEndOfWord && (!bySearches || score > 0)) {",
+    "        heap.push({score, cur});",
+    "        if ((int)heap.size() > k) heap.pop();",
+    "    }",
+    "    for (int i = 0; i < 26; i++) {",
+    "        if (node->children[i]) {",
+    "            cur.push_back('a' + i);",
+    "            dfs(node->children[i], cur, heap, k, bySearches);",
+    "            cur.pop_back();",
+    "        }",
+    "    }",
+    "}"
+  ].join("\n");
+
+  function makeSuggestSteps() {
+    const steps = [
+      { line: 1, text: "The caller provides prefix \"ap\" and K = 5. suggest() begins by preparing an empty result vector.", frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)"], visual: { kind: "suggest", prefix: "ap", seen: [], heap: [], current: null } },
+      { line: 3, text: "K must be positive. Five passes the guard, so the function continues.", frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)"], visual: { kind: "suggest", prefix: "ap", seen: [], heap: [], current: null } },
+      { line: 7, text: "The prefix is lowercased and validated. Letters a–z are accepted; invalid input returns an empty result.", frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)"], visual: { kind: "suggest", prefix: "ap", seen: [], heap: [], current: null } },
+      { line: 8, text: "findNode walks root → a → p. It returns the node for \"ap\"; DFS will search only descendants of this node.", frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)", "findNode(\"ap\")"], visual: { kind: "suggest", prefix: "ap", seen: [], heap: [], current: null } },
+      { line: 11, text: "An empty min-heap is prepared. The following line calls dfs(); its recursive traversal is shown in the DFS tab.", frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)", "dfs(node=\"ap\", cur=\"ap\")"], visual: { kind: "suggest", prefix: "ap", seen: [], heap: [], current: null } }
+    ];
+    heapSnapshots().forEach(function (state) {
+      let text = "DFS reaches the complete word \"" + state.current.word + "\" and puts its frequency score " + state.current.score + " in the heap.";
+      if (state.evicted) text += " The heap now has six entries, so it removes the weakest: \"" + state.evicted.word + "\" (" + state.evicted.score + ").";
+      steps.push({
+        line: 12,
+        text: text,
+        frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)", "dfs(node=\"" + state.current.word + "\", cur=\"" + state.current.word + "\")"],
+        visual: { kind: "suggest", prefix: "ap", seen: state.seen, heap: state.heap, current: state.current, evicted: state.evicted }
+      });
+    });
+    const final = sortBestFirst(heapSnapshots().length ? heapSnapshots()[heapSnapshots().length - 1].heap : []);
+    steps.push({
+      line: 17,
+      text: "DFS is done. The heap is drained worst-first into result, then reverse() changes it to best-first. Ties appear alphabetically.",
+      frames: ["main() → case 1", "suggest(prefix=\"ap\", k=5)", "return result"],
+      visual: { kind: "suggest", prefix: "ap", seen: sampleWords.filter(function (w) { return w.word.indexOf("ap") === 0; }), heap: [], current: null, result: final }
+    });
+    return steps;
+  }
+
+  const modules = [
+    {
+      id: "map", tab: "Project map", title: "Start with the project map",
+      description: "There are two ways to use the project: the C++ console and the browser page. Both reach the Trie logic; the benchmark is a separate comparison program.",
+      file: "main.cpp · Server.cpp · bench.cpp",
+      code: [
+        "AutocompleteTrie trie;",
+        "SearchHistory history;",
+        "int loaded = trie.loadFromFile(\"saved.txt\");",
+        "if (loaded < 0) loaded = trie.loadFromFile(\"dictionary.txt\");",
+        "while (running) {",
+        "    showMenu();",
+        "    switch (choice) { /* cases 1–7 */ }",
+        "}",
+        "// Browser path is separate from the console menu:",
+        "index.html → GET /api/suggest → Server.cpp → trie.suggest(...)",
+        "// Separate benchmark executable:",
+        "bench.cpp → compare Trie and Naive"
+      ].join("\n"),
+      complexity: "First mental model: main.cpp runs the console; Trie.cpp owns word lookup and suggestions; History.h stores recent items; bench.cpp compares Trie and Naive.",
+      steps: [
+        { line: 1, text: "The console program creates one Trie and one recent-history stack. These objects stay available while the menu loop runs.", frames: ["main()"], visual: { kind: "architecture", active: "startup" } },
+        { line: 3, text: "It tries saved.txt first. If the file cannot be opened, it loads dictionary.txt instead; each row is inserted into the Trie.", frames: ["main()", "loadFromFile(saved.txt)"], visual: { kind: "architecture", active: "load" } },
+        { line: 5, text: "After loading, the menu repeats until the user chooses save and exit. Case 1, case 5, and case 6 are your Person 2 path.", frames: ["main()", "menu loop", "switch(choice)"], visual: { kind: "architecture", active: "menu" } },
+        { line: 10, text: "When the empty browser search field gets focus, index.html requests prefix=\"\". Server.cpp asks suggest(\"\") for words with searchCount; if none qualify, it falls back to suggestByFrequency().", frames: ["index.html focus", "GET /api/suggest?prefix=", "suggest(\"\") → searchCount", "empty? suggestByFrequency()"], visual: { kind: "architecture", active: "server" } },
+        { line: 10, text: "Typing sends the current prefix and the server returns JSON suggestions. Arrow keys only highlight; Tab fills the field but does not select. Enter selects a highlighted result (frequency + history) or runs exact search if no result is highlighted.", frames: ["input → fetchSuggestions(prefix)", "Arrow keys → updateActiveHighlight()", "Tab → fill input", "Enter → selectSuggestion() or exactSearch()"], visual: { kind: "architecture", active: "server" } },
+        { line: 12, text: "The benchmark does not run as part of a normal menu search. bench.cpp creates a dataset and compares two suggestion strategies.", frames: ["bench.cpp → main()", "build test data", "time query loops"], visual: { kind: "architecture", active: "bench" } }
+      ]
+    },
+    {
+      id: "trie", tab: "Trie basics", title: "A Trie shares prefixes",
+      description: "Each node represents a path of letters. A complete word is marked at its last node and keeps its own frequency and search count.",
+      file: "Trie.h · Trie.cpp · TrieNode",
+      code: [
+        "struct TrieNode {",
+        "    TrieNode* children[26];",
+        "    bool isEndOfWord;",
+        "    int frequency;",
+        "    int searchCount;",
+        "};"
+      ].join("\n"),
+      complexity: "Following a word or prefix takes O(L) pointer steps, where L is its length. The 26-element array maps a letter c to children[c - 'a'].",
+      steps: [
+        { line: 2, text: "The root starts with 26 empty links. Each link corresponds to one lowercase letter.", frames: ["root"], visual: { kind: "trie", activePath: "", currentWord: "", words: sampleWords } },
+        { line: 3, text: "\"app\" and \"apple\" share the path a → p → p. The p node ends one word, but it also has a child l.", frames: ["root", "a", "p", "p"], visual: { kind: "trie", activePath: "app", currentWord: "app", words: sampleWords } },
+        { line: 4, text: "The word \"apple\" continues below that shared path. A node can both finish one word and lead to longer words.", frames: ["root", "a", "p", "p", "l", "e"], visual: { kind: "trie", activePath: "apple", currentWord: "apple", words: sampleWords } },
+        { line: 5, text: "When searching for prefix \"ap\", the algorithm stops at the p node. Its descendants are the words that may be suggested.", frames: ["root", "a", "p  ← prefix node"], visual: { kind: "trie", activePath: "ap", currentWord: "", words: sampleWords } }
+      ]
+    },
+    {
+      id: "suggest", tab: "suggest()", title: "suggest() finds a starting point",
+      description: "It validates the request, finds the prefix node, asks DFS to collect candidates, and returns the retained top K in the right order.",
+      file: "Trie.cpp · AutocompleteTrie::suggest",
+      code: suggestCode,
+      complexity: "For a prefix p, the walk to its node costs O(|p|). The rest depends on the subtree that DFS visits and the number of complete words it finds.",
+      steps: makeSuggestSteps()
+    },
+    {
+      id: "dfs", tab: "dfs()", title: "dfs() explores and backtracks",
+      description: "The recursive string cur grows as DFS descends and shrinks when it returns. This lets one mutable string represent every path.",
+      file: "Trie.cpp · AutocompleteTrie::dfs",
+      code: dfsCode,
+      complexity: "DFS visits the nodes under the prefix node. Each complete word may cause a heap push and, if the heap exceeds K, one heap pop: O(log K) per such update.",
+      steps: [
+        { line: 1, text: "suggest(\"ap\", 5) enters dfs at the prefix node. cur already contains \"ap\"; the recursive calls extend it.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")"], visual: { kind: "dfs", activePath: "ap", currentWord: "", emitted: [] } },
+        { line: 7, text: "The for-loop checks children from index 0 to 25, which means letters are visited alphabetically.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")"], visual: { kind: "dfs", activePath: "ap", currentWord: "", emitted: [] } },
+        { line: 9, text: "The e-child exists, so DFS appends e to cur. The current path becomes \"ape\".", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"e\", cur=\"ape\")"], visual: { kind: "dfs", activePath: "ape", currentWord: "ape", emitted: [] } },
+        { line: 3, text: "The ape node is marked isEndOfWord, so it is a complete candidate. DFS records it, then continues checking its children.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"e\", cur=\"ape\")"], visual: { kind: "dfs", activePath: "ape", currentWord: "ape", emitted: ["ape"] } },
+        { line: 12, text: "After the child returns, cur.pop_back() removes e. The parent path is back to \"ap\" before the next sibling.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")"], visual: { kind: "dfs", activePath: "ap", currentWord: "", emitted: ["ape"] } },
+        { line: 9, text: "DFS next follows p, making \"app\". This node is also a complete word, even though it has descendants.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"p\", cur=\"app\")"], visual: { kind: "dfs", activePath: "app", currentWord: "app", emitted: ["ape", "app"] } },
+        { line: 10, text: "The p-node has an l-child, so another dfs call handles the longer prefix \"appl\".", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"p\", cur=\"app\")", "dfs(node=\"l\", cur=\"appl\")"], visual: { kind: "dfs", activePath: "appl", currentWord: "appl", emitted: ["ape", "app"] } },
+        { line: 10, text: "Following e reaches \"apple\". The terminal check records apple; returning then backtracks to appl so sibling y can form apply.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"p\", cur=\"app\")", "dfs(node=\"l\", cur=\"appl\")", "dfs(node=\"e\", cur=\"apple\")"], visual: { kind: "dfs", activePath: "apple", currentWord: "apple", emitted: ["ape", "app", "apple"] } },
+        { line: 11, text: "When a recursive call finishes, the last letter is popped. The same parent can then explore its next child without rebuilding the whole word.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "dfs(node=\"p\", cur=\"app\")"], visual: { kind: "dfs", activePath: "app", currentWord: "app", emitted: ["ape", "app", "apple", "apply"] } },
+        { line: 14, text: "When every existing child has returned, this DFS call ends and control returns to its caller. The full traversal also finds april, apron, and apt.", frames: ["suggest(prefix=\"ap\")", "dfs(node=\"ap\", cur=\"ap\")", "return to suggest()"], visual: { kind: "dfs", activePath: "ap", currentWord: "", emitted: ["ape", "app", "apple", "apply", "april", "apron", "apt"] } }
+      ]
+    },
+    {
+      id: "heap", tab: "Cmp / heap", title: "The heap keeps only the best five",
+      description: "The priority queue is arranged so its top is the weakest retained suggestion. Once it has more than K words, that root is removed.",
+      file: "Trie.h · Cmp::operator() · MinHeap",
+      code: [
+        "struct Cmp {",
+        "    bool operator()(const pair<int,string>& a,",
+        "                    const pair<int,string>& b) const {",
+        "        if (a.first != b.first) return a.first > b.first;",
+        "        return a.second < b.second;",
+        "    }",
+        "};",
+        "typedef priority_queue<..., Cmp> MinHeap;"
+      ].join("\n"),
+      complexity: "Heap top is O(1); push and pop are O(log K). Keeping only K items uses O(K) extra space. Here K is 5.",
+      steps: (function () {
+        const order = [
+          { word: "ape", score: 4 }, { word: "app", score: 2 }, { word: "apple", score: 8 },
+          { word: "apply", score: 5 }, { word: "april", score: 7 }, { word: "apron", score: 7 }, { word: "apt", score: 3 }
+        ];
+        const heap = [];
+        const steps = [
+          { line: 4, text: "Each heap item is (score, word). The comparator makes the smallest score rise to the top: it is the easiest candidate to discard.", frames: ["suggest()", "MinHeap", "Cmp::operator()"], visual: { kind: "heap", heap: [], incoming: null, evicted: null, seen: [] } }
+        ];
+        const seen = [];
+        order.forEach(function (item) {
+          heapPush(heap, item);
+          seen.push(cloneHeapItem(item));
+          let evicted = null;
+          if (heap.length > K) evicted = heapPop(heap);
+          let text = "Push " + item.word + " with score " + item.score + ".";
+          if (evicted) text += " There are now more than five, so pop the root \"" + evicted.word + "\" (" + evicted.score + ").";
+          steps.push({ line: evicted ? 5 : 4, text: text, frames: ["suggest()", "heap.push(" + item.word + ")", evicted ? "heap.pop() removes " + evicted.word : "Cmp orders the heap"], visual: { kind: "heap", heap: heap.map(cloneHeapItem), incoming: item, evicted: evicted, seen: seen.slice() } });
+        });
+        const final = sortBestFirst(heap);
+        steps.push({ line: 5, text: "april and apron tie at 7. The comparator treats the alphabetically later word as the weaker tie, so final output places april before apron.", frames: ["result", "reverse(worst-first heap order)"], visual: { kind: "heap", heap: heap.map(cloneHeapItem), incoming: null, evicted: null, seen: seen.slice(), result: final, tie: true } });
+        return steps;
+      }())
+    },
+    {
+      id: "counts", tab: "Counts", title: "Frequency and search count differ",
+      description: "Both values belong to a word’s terminal Trie node. Prefix suggestions rank by frequency; an empty-prefix search uses recorded search counts.",
+      file: "Trie.cpp · incrementFrequency · recordSearch",
+      code: [
+        "bool incrementFrequency(const string& word) {",
+        "    TrieNode* node = findNode(word);",
+        "    if (!node || !node->isEndOfWord) return false;",
+        "    node->frequency++;",
+        "    node->searchCount++;",
+        "    return true;",
+        "}",
+        "bool recordSearch(const string& word) {",
+        "    TrieNode* node = findNode(word);",
+        "    if (!node || !node->isEndOfWord) return false;",
+        "    node->searchCount++;",
+        "    return true;",
+        "}",
+        "void saveHelper(TrieNode* node, string& cur, ofstream& out) const {",
+        "    if (node->isEndOfWord)",
+        "        out << cur << \" \" << node->frequency << \" \" << node->searchCount << \"\\n\";",
+        "}"
+      ].join("\n"),
+      complexity: "Finding the word costs O(L); changing either integer is O(1) after the node is found.",
+      steps: [
+        { line: 1, text: "Start with apple at frequency 8 and searchCount 2. These are separate counters on the word’s terminal node.", frames: ["apple terminal node"], visual: { kind: "counts", frequency: 8, searches: 2, changed: "" } },
+        { line: 11, text: "An exact successful search calls recordSearch(). It records one more search but does not change frequency.", frames: ["main() → case 3", "recordSearch(\"apple\")"], visual: { kind: "counts", frequency: 8, searches: 3, changed: "search" } },
+        { line: 4, text: "Selecting a suggestion calls incrementFrequency(). It increases frequency and searchCount together.", frames: ["main() → case 5", "incrementFrequency(\"apple\")"], visual: { kind: "counts", frequency: 9, searches: 4, changed: "both" } },
+        { line: 16, text: "saveHelper() writes the word and both counters as space-separated values. For this example the saved row is: apple 9 4.", frames: ["saveToFile() → saveHelper()", "apple 9 4"], visual: { kind: "counts", frequency: 9, searches: 4, changed: "both", saved: true } }
+      ]
+    },
+    {
+      id: "history", tab: "History", title: "History is a bounded stack",
+      description: "The fixed array keeps at most five recent entries. The newest is items[count - 1], which is the stack top.",
+      file: "History.h · SearchHistory",
+      code: [
+        "class SearchHistory {",
+        "    static const int CAPACITY = 5;",
+        "    string items[CAPACITY];",
+        "    int count;",
+        "public:",
+        "    SearchHistory() : count(0) {}",
+        "    bool isEmpty() const { return count == 0; }",
+        "    int size() const { return count; }",
+        "    void push(const string& s) {",
+        "        if (s.empty()) return;",
+        "        if (count > 0 && items[count - 1] == s) return;",
+        "        if (count == CAPACITY) {",
+        "            for (int i = 1; i < CAPACITY; i++)",
+        "                items[i - 1] = items[i];",
+        "            count--;",
+        "        }",
+        "        items[count++] = s;",
+        "    }",
+        "    bool pop(string& out) {",
+        "        if (count == 0) return false;",
+        "        out = items[--count];",
+        "        return true;",
+        "    }",
+        "    void show() const {",
+        "        if (count == 0) { cout << \"No recent searches\"; return; }",
+        "        for (int i = count - 1; i >= 0; i--) cout << items[i];",
+        "    }",
+        "};"
+      ].join("\n"),
+      complexity: "Normal push and pop are O(1). A full push shifts at most five entries, so it is O(CAPACITY); show() prints newest first.",
+      steps: (function () {
+        const states = [];
+        let items = [];
+        function addFrame(line, text, frames, event) {
+          states.push({ line: line, text: text, frames: frames, visual: { kind: "history", items: items.slice(), event: event || "" } });
+        }
+        addFrame(6, "The constructor initializes count to zero. isEmpty() is true and size() is zero.", ["SearchHistory()", "count = 0"], "empty");
+        items.push("ap"); addFrame(17, "push(\"ap\") writes at items[0], then count becomes 1.", ["push(\"ap\")", "items[count++] = s"], "push ap");
+        items.push("ca"); addFrame(17, "push(\"ca\") writes the next free slot. The newest entry is now at the top.", ["push(\"ca\")", "items[count++] = s"], "push ca");
+        addFrame(11, "An immediate duplicate of the current top is ignored. History does not add a second adjacent \"ca\".", ["push(\"ca\")", "duplicate check returns"], "ignore duplicate");
+        items.push("trie"); items.push("heap"); items.push("sort");
+        addFrame(17, "After pushing trie, heap, and sort, all five slots are occupied. size() is 5 and isEmpty() is false.", ["push(\"sort\")", "items[count++] = s"], "filled");
+        addFrame(8, "size() returns count, currently 5. isEmpty() checks count == 0, so it returns false.", ["size()", "isEmpty()"], "size");
+        items.shift(); items.push("tree");
+        addFrame(14, "A sixth distinct item shifts the older entries left, drops \"ap\", then line 17 writes \"tree\" at the newest slot.", ["push(\"tree\")", "shift left; write new top"], "drop oldest");
+        addFrame(26, "show() loops from count - 1 down to zero: newest first, oldest last.", ["show()", "items[4] → items[0]"], "show");
+        items.pop();
+        addFrame(21, "pop() removes the current top by decrementing count. It returns \"tree\" and leaves the older four entries.", ["pop(out)", "out = items[--count]"], "pop");
+        return states;
+      }())
+    },
+    {
+      id: "naive", tab: "Naive", title: "NaiveAutocomplete scans and sorts",
+      description: "The baseline stores words in a vector, checks every word against the prefix, sorts every match, then returns up to K.",
+      file: "Naive.h · startsWith · insert · suggest · incrementFrequency",
+      code: [
+        "static bool startsWith(const string& w, const string& prefix) {",
+        "    if (prefix.size() > w.size()) return false;",
+        "    for (size_t i = 0; i < prefix.size(); i++)",
+        "        if (w[i] != prefix[i]) return false;",
+        "    return true;",
+        "}",
+        "void insert(const string& word, int freq) {",
+        "    for (auto& p : words)",
+        "        if (p.first == word) { p.second += freq; return; }",
+        "    words.push_back({word, freq});",
+        "}",
+        "void addUnchecked(const string& word, int freq) {",
+        "    words.push_back({word, freq});",
+        "}",
+        "vector<string> suggest(const string& prefix, int k) {",
+        "    for (const auto& p : words)",
+        "        if (startsWith(p.first, prefix)) matches.push_back(...);",
+        "    sort(matches.begin(), matches.end(), frequency desc, word asc);",
+        "    for (int i = 0; i < matches.size() && i < k; i++)",
+        "        result.push_back(matches[i].second);",
+        "}",
+        "void incrementFrequency(const string& word) {",
+        "    for (auto& p : words)",
+        "        if (p.first == word) { p.second++; return; }",
+        "}"
+      ].join("\n"),
+      complexity: "With N stored words and M matches, this scan checks all N words then sorts M matches: roughly O(N·P + M log M), where P is prefix length.",
+      steps: [
+        { line: 9, text: "insert() searches the vector for the same word. If apple is already there with frequency 3, inserting apple with 2 adds the frequency instead of creating a duplicate.", frames: ["insert(\"apple\", 2)", "compare existing words", "p.second += freq"], visual: { kind: "naive", mode: "records", records: [{ word: "apple", score: 5 }, { word: "apply", score: 5 }], label: "After insert merges an existing word" } },
+        { line: 10, text: "If insert() reaches the end without finding the word, it appends a new pair to the vector.", frames: ["insert(\"apt\", 2)", "no equal word found", "words.push_back(...)"], visual: { kind: "naive", mode: "records", records: [{ word: "apple", score: 5 }, { word: "apply", score: 5 }, { word: "apt", score: 2 }], label: "After inserting a new word" } },
+        { line: 13, text: "addUnchecked() always appends without checking duplicates. bench.cpp uses it because makeWord() generates distinct test words.", frames: ["bench.cpp", "addUnchecked(\"ape\", 4)", "append directly"], visual: { kind: "naive", mode: "records", records: [{ word: "apple", score: 5 }, { word: "apply", score: 5 }, { word: "apt", score: 2 }, { word: "ape", score: 4 }], label: "Benchmark list after addUnchecked" } },
+        { line: 4, text: "startsWith() compares characters from index zero. apple matches prefix ap; banana will fail on its first letter.", frames: ["suggest(prefix=\"ap\", k=5)", "startsWith(\"apple\", \"ap\")"], visual: { kind: "naive", mode: "scan", examined: 1, sorted: false } },
+        { line: 16, text: "suggest() scans the whole vector. A nonmatch still costs a prefix check; matching entries are copied into matches.", frames: ["suggest()", "scan all words", "matches.push_back(...)"], visual: { kind: "naive", mode: "scan", examined: 5, sorted: false } },
+        { line: 18, text: "Only after scanning does it sort all matches by frequency descending, then alphabetically for ties.", frames: ["suggest()", "sort(matches)"], visual: { kind: "naive", mode: "scan", examined: 5, sorted: true } },
+        { line: 19, text: "The result loop copies at most K = 5 words. Since this example has four matches, all four are returned.", frames: ["suggest()", "copy first min(K, M)"], visual: { kind: "naive", mode: "scan", examined: 5, sorted: true, final: true } },
+        { line: 24, text: "incrementFrequency() also scans the vector, finds the matching word, and adds one to its frequency.", frames: ["incrementFrequency(\"apply\")", "scan vector", "p.second++"], visual: { kind: "naive", mode: "records", records: [{ word: "apple", score: 5 }, { word: "apply", score: 6 }, { word: "apt", score: 2 }, { word: "ape", score: 4 }], label: "apply frequency increased" } }
+      ]
+    },
+    {
+      id: "bench", tab: "Benchmark", title: "bench.cpp measures the trade-off",
+      description: "The benchmark generates repeatable test data, checks that both methods agree, and times many same-prefix queries.",
+      file: "bench.cpp · makeWord · avgMicros · main",
+      code: [
+        "const int K = 5;",
+        "const int NUM_QUERIES = 1000;",
+        "string makeWord(long long i) {",
+        "    long long n = (i * 48271LL) % 308915776LL;",
+        "    string w(6, 'a');",
+        "    for (int p = 5; p >= 0; p--) { w[p] = 'a' + n % 26; n /= 26; }",
+        "    return w;",
+        "}",
+        "template <class T> double avgMicros(T& obj, queries) {",
+        "    start = high_resolution_clock::now();",
+        "    for (query : queries) sink += obj.suggest(query, K).size();",
+        "    end = high_resolution_clock::now();",
+        "    return elapsed_microseconds / queries.size();",
+        "}",
+        "int sizes[] = {1000, 10000, 100000};",
+        "for each N: generate words and frequencies;",
+        "trie->insert(word, frequency); // build time is measured",
+        "naive.addUnchecked(word, frequency);",
+        "queries.push_back(word.substr(0, 3));",
+        "// compare exact ordered results before timing",
+        "match = trieResults == naiveResults;",
+        "tTrie = avgMicros(*trie, queries);",
+        "tNaive = avgMicros(naive, queries);",
+        "speedup = tNaive / tTrie;"
+      ].join("\n"),
+      complexity: "Reported query time is an average over 1,000 queries. Speedup = Naive microseconds/query ÷ Trie microseconds/query. Timings depend on the machine.",
+      steps: [
+        { line: 15, text: "The experiment repeats at 1,000, 10,000, and 100,000 words, with K = 5 suggestions per query.", frames: ["bench.cpp → main()", "N = 1000, 10000, 100000"], visual: { kind: "benchmark", active: 0 } },
+        { line: 3, text: "makeWord() converts each index into six base-26 letters. The multiplier and modulus make the generated keys repeatable and distinct in these tested ranges.", frames: ["makeWord(i)", "integer → six base-26 letters"], visual: { kind: "benchmark", active: 1 } },
+        { line: 17, text: "The Trie is built with insert(), and that build duration is measured separately. The Naive vector receives the same words and frequencies through addUnchecked().", frames: ["build Trie", "insert N words", "build Naive list"], visual: { kind: "benchmark", active: 2 } },
+        { line: 19, text: "One thousand three-letter prefixes are taken from generated words, so every query has at least one matching word.", frames: ["generate query prefixes", "NUM_QUERIES = 1000"], visual: { kind: "benchmark", active: 3 } },
+        { line: 21, text: "Before timing, the program checks that Trie and Naive return the same words in the same order for every query.", frames: ["correctness pass", "compare size and each word"], visual: { kind: "benchmark", active: 4 } },
+        { line: 11, text: "avgMicros() times all suggestion calls for that object, then divides elapsed microseconds by query count. It reports an average, not one query.", frames: ["avgMicros(Trie)", "avgMicros(Naive)", "divide by 1000"], visual: { kind: "benchmark", active: 5 } },
+        { line: 24, text: "The output row prints Trie build time, average Trie query time, average Naive query time, their ratio, and whether outputs matched. No sample timing values are invented here.", frames: ["print benchmark row", "speedup = naive / trie", "match = yes or NO"], visual: { kind: "benchmark", active: 6 } }
+      ]
+    },
+    {
+      id: "full", tab: "Full flow", title: "Connect your part end to end",
+      description: "Follow a console prefix search, a selected suggestion, recent history, and then the separate benchmark path.",
+      file: "main.cpp · Trie.cpp · History.h · bench.cpp",
+      code: [
+        "int loaded = trie.loadFromFile(SAVE_FILE);",
+        "if (loaded < 0) loaded = trie.loadFromFile(DICT_FILE);",
+        "void printSuggestions(const vector<pair<string,int>>& res) {",
+        "    for (size_t i = 0; i < res.size(); i++) cout << i + 1 << \". \" << res[i].first << \" (\" << res[i].second << \")\";",
+        "}",
+        "case 1: res = trie.suggest(prefix, K);",
+        "         printSuggestions(res);",
+        "         history.push(prefix);",
+        "case 5: trie.incrementFrequency(res[pick - 1].first);",
+        "case 6: history.show();",
+        "bench.cpp: compare Trie and Naive separately"
+      ].join("\n"),
+      complexity: "A typed prefix uses frequency ranking. A blank prefix in the CLI uses searchCount and can be empty when no searches are recorded. The browser server has a separate frequency fallback.",
+      steps: [
+        { line: 1, text: "Startup loads saved.txt into the Trie first. If it cannot open that file, main() tries dictionary.txt.", frames: ["main()", "loadFromFile(saved.txt)"], visual: { kind: "full", active: 0 } },
+        { line: 6, text: "The user chooses case 1 and enters \"ap\". main.cpp asks the Trie for five suggestions.", frames: ["main() → case 1", "trie.suggest(\"ap\", 5)"], visual: { kind: "full", active: 1 } },
+        { line: 6, text: "suggest() locates the ap node and calls DFS. DFS explores descendants and offers complete words to the bounded heap.", frames: ["suggest(\"ap\", 5)", "dfs(node=\"ap\")", "MinHeap keeps top K"], visual: { kind: "full", active: 3 } },
+        { line: 7, text: "The results are returned best-first and printSuggestions() displays each word with its score.", frames: ["suggest() returns", "printSuggestions(res)"], visual: { kind: "full", active: 4 } },
+        { line: 8, text: "Case 1 pushes the searched prefix into history. Empty prefixes and immediate duplicate entries are ignored by push().", frames: ["case 1", "history.push(\"ap\")"], visual: { kind: "full", active: 5 } },
+        { line: 9, text: "In case 5, the user chooses a suggestion. incrementFrequency() increases that word’s frequency and searchCount.", frames: ["case 5", "incrementFrequency(selectedWord)"], visual: { kind: "full", active: 6 } },
+        { line: 10, text: "Case 6 asks the history stack to show recent entries, newest first. This CLI path records the prefix in case 1.", frames: ["case 6", "history.show()"], visual: { kind: "full", active: 7 } },
+        { line: 11, text: "Separately, bench.cpp compares Trie with Naive. It checks matching results and reports average query speed; it is not called by the menu.", frames: ["bench.cpp", "Trie vs Naive", "correctness + timing"], visual: { kind: "full", active: 8 } }
+      ]
+    }
+  ];
+
+  let moduleIndex = 0;
+  let stepIndex = 0;
+  let timer = null;
+  const nav = $("moduleNav");
+  const modulesById = {};
+  modules.forEach(function (mod) { modulesById[mod.id] = mod; });
+
+  function renderModuleTabs() {
+    nav.innerHTML = "";
+    modules.forEach(function (mod, index) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "module-tab";
+      button.id = "tab-" + mod.id;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", "lessonPanel");
+      button.setAttribute("aria-selected", index === moduleIndex ? "true" : "false");
+      button.textContent = mod.tab;
+      button.addEventListener("click", function () { setModule(index); });
+      button.addEventListener("keydown", function (event) {
+        let nextIndex = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % modules.length;
+        if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index - 1 + modules.length) % modules.length;
+        if (event.key === "Home") nextIndex = 0;
+        if (event.key === "End") nextIndex = modules.length - 1;
+        if (nextIndex !== null) {
+          event.preventDefault();
+          setModule(nextIndex);
+          nav.children[nextIndex].focus();
+        }
+      });
+      nav.appendChild(button);
+    });
+  }
+
+  function renderCode(mod, currentLine) {
+    const lines = mod.code.split("\n");
+    $("codebox").innerHTML = lines.map(function (line, index) {
+      const number = index + 1;
+      const cls = number === currentLine ? "code-line current" : "code-line";
+      return '<span class="' + cls + '"><span class="line-no">' + number + "</span>" + esc(line) + "</span>";
+    }).join("");
+    $("codeHeading").textContent = "Code focus · line " + currentLine;
+    $("sourceFile").textContent = mod.file;
+  }
+
+  function renderFrames(mod, step) {
+    const list = step.frames || [];
+    $("frames").innerHTML = list.map(function (frame, index) {
+      const isTop = index === list.length - 1;
+      return '<div class="frame ' + (isTop ? "active" : "") + '"><span class="frame-number">' +
+        (isTop ? "ACTIVE" : "caller") + "</span>" + esc(frame) + "</div>";
+    }).join("");
+    $("executionNote").textContent = step.executionNote || mod.executionNote || "The highlighted frame is the current function; frames below it are waiting for a return.";
+  }
+
+  function buildTrie(words) {
+    const root = { letter: "root", prefix: "", end: false, children: {} };
+    words.forEach(function (entry) {
+      let node = root;
+      for (let i = 0; i < entry.word.length; i++) {
+        const letter = entry.word[i];
+        if (!node.children[letter]) node.children[letter] = { letter: letter, prefix: node.prefix + letter, end: false, children: {} };
+        node = node.children[letter];
+      }
+      node.end = true;
+    });
+    return root;
+  }
+
+  function renderTrieSvg(activePath, currentWord, words) {
+    const root = buildTrie(words || sampleWords);
+    let leaf = 0;
+    let deepest = 0;
+    function place(node, depth) {
+      deepest = Math.max(deepest, depth);
+      const keys = Object.keys(node.children).sort();
+      if (!keys.length) {
+        node.x = 36 + leaf * 72;
+        leaf++;
+      } else {
+        keys.forEach(function (key) { place(node.children[key], depth + 1); });
+        node.x = keys.reduce(function (sum, key) { return sum + node.children[key].x; }, 0) / keys.length;
+      }
+      node.y = 30 + depth * 54;
+      node.depth = depth;
+    }
+    place(root, 0);
+    const width = Math.max(330, 48 + leaf * 72);
+    const height = 60 + deepest * 54;
+    let edges = "";
+    let nodes = "";
+    function draw(node) {
+      const keys = Object.keys(node.children).sort();
+      keys.forEach(function (key) {
+        const child = node.children[key];
+        edges += '<line class="trie-edge" x1="' + node.x + '" y1="' + node.y + '" x2="' + child.x + '" y2="' + child.y + '"></line>';
+        draw(child);
+      });
+      const prefix = node.prefix;
+      const onPath = !!activePath && activePath.indexOf(prefix) === 0;
+      const onCurrent = !!currentWord && currentWord.indexOf(prefix) === 0;
+      let cls = "trie-node";
+      if (!prefix) cls += " root";
+      if (node.end) cls += " terminal";
+      if (onPath) cls += " path";
+      if (onCurrent) cls += " current";
+      const label = prefix ? node.letter : "root";
+      nodes += '<g class="' + cls + '"><circle cx="' + node.x + '" cy="' + node.y + '" r="' + (prefix ? 16 : 21) + '"></circle>' +
+        '<text x="' + node.x + '" y="' + node.y + '">' + esc(label) + "</text>";
+      if (node.end) nodes += '<text class="end-mark" x="' + (node.x + 12) + '" y="' + (node.y - 14) + '">end</text>';
+      nodes += "</g>";
+    }
+    draw(root);
+    return '<svg class="trie-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Trie for the example words. Purple marks the active path; green marks complete words.">' + edges + nodes + "</svg>";
+  }
+
+  function renderHeapSvg(heap) {
+    if (!heap || !heap.length) return '<svg class="heap-svg" viewBox="0 0 500 150" role="img" aria-label="The min-heap is empty"><text class="heap-empty" x="250" y="78">heap is empty</text></svg>';
+    const width = 560;
+    const maxDepth = Math.floor(Math.log(heap.length) / Math.log(2));
+    const height = Math.max(140, 54 + (maxDepth + 1) * 55);
+    function point(index) {
+      const depth = Math.floor(Math.log(index + 1) / Math.log(2));
+      const first = Math.pow(2, depth) - 1;
+      const position = index - first;
+      const slots = Math.pow(2, depth);
+      return { x: (position + 1) * width / (slots + 1), y: 28 + depth * 55 };
+    }
+    let svg = "";
+    heap.forEach(function (item, index) {
+      if (index > 0) {
+        const a = point(Math.floor((index - 1) / 2));
+        const b = point(index);
+        svg += '<line class="heap-edge" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '"></line>';
+      }
+    });
+    heap.forEach(function (item, index) {
+      const p = point(index);
+      const rootClass = index === 0 ? " root" : "";
+      svg += '<g class="heap-node' + rootClass + '"><circle cx="' + p.x + '" cy="' + p.y + '" r="25"></circle>' +
+        '<text class="heap-word" x="' + p.x + '" y="' + (p.y - 2) + '">' + esc(item.word) + '</text>' +
+        '<text class="heap-score" x="' + p.x + '" y="' + (p.y + 12) + '">' + item.score + "</text></g>";
+    });
+    return '<svg class="heap-svg" viewBox="0 0 ' + width + " " + height + '" role="img" aria-label="Min-heap with the weakest retained candidate at its root">' + svg + "</svg>";
+  }
+
+  function token(item, extra) {
+    if (!item) return "";
+    return '<span class="token ' + (extra || "") + '">' + esc(item.word) + '<span class="score">' + item.score + "</span></span>";
+  }
+  function renderSuggest(state) {
+    const seen = state.seen || [];
+    const discovered = seen.map(function (item) {
+      const current = state.current && state.current.word === item.word ? "current" : "";
+      return token(item, current);
+    }).join("") || '<span class="callout">No complete words discovered yet.</span>';
+    const result = state.result ? '<ol class="result-list">' + state.result.map(function (item) {
+      return "<li>" + esc(item.word) + " — frequency " + item.score + "</li>";
+    }).join("") + "</ol>" : '<div class="token-list">' + (state.heap || []).map(function (item) { return token(item, ""); }).join("") + "</div>";
+    const evicted = state.evicted ? '<p class="notice">Removed from root: ' + esc(state.evicted.word) + " (" + state.evicted.score + ")</p>" : "";
+    return '<p class="scene-kicker">Worked example · prefix ap · K = 5</p>' +
+      '<div class="subgrid">' +
+        '<div class="subpanel"><h4>Trie path and DFS location</h4>' +
+          '<div class="path-line"><span class="path-node">root</span><span class="path-arrow">→</span><span class="path-node active">a</span><span class="path-arrow">→</span><span class="path-node active">p</span><span class="callout">prefix node</span></div>' +
+          renderTrieSvg("ap", state.current ? state.current.word : "", sampleWords) +
+          '<div class="tree-legend"><span><i class="legend-dot"></i>active path</span><span><i class="legend-dot term"></i>complete word</span></div></div>' +
+        '<div class="subpanel"><h4>Top-K min-heap · root is weakest</h4>' + renderHeapSvg(state.heap || []) + evicted + '</div>' +
+        '<div class="subpanel"><h4>Complete words discovered</h4><div class="token-list">' + discovered + '</div><p>DFS is alphabetic; prefix matches are the words starting with ap.</p></div>' +
+        '<div class="subpanel"><h4>' + (state.result ? "Returned suggestions · best first" : "Candidates currently retained") + "</h4>" + result + "</div>" +
+      "</div>";
+  }
+  function renderTrie(state) {
+    const current = state.currentWord || "";
+    const active = state.activePath || "";
+    return '<p class="scene-kicker">Training words: ape · app · apple · apply · april · apron · apt · bat</p>' +
+      '<div class="subpanel">' + renderTrieSvg(active, current, state.words || sampleWords) +
+      '<div class="tree-legend"><span><i class="legend-dot"></i>walked prefix</span><span><i class="legend-dot term"></i>word ending</span></div></div>' +
+      '<p class="flow-caption">A node may be both a complete word and a prefix of a longer word.</p>';
+  }
+  function renderDfs(state) {
+    const emitted = (state.emitted || []).map(function (word) { return '<span class="token">' + esc(word) + '<span class="score">emitted</span></span>'; }).join("");
+    return '<p class="scene-kicker">DFS trace · prefix ap · children checked a through z</p>' +
+      '<div class="subpanel">' + renderTrieSvg(state.activePath || "ap", state.currentWord || "", sampleWords) + '</div>' +
+      '<div class="subpanel" style="margin-top:9px"><h4>Words recorded so far</h4><div class="token-list">' + (emitted || '<span class="callout">No terminal node visited yet.</span>') + '</div></div>';
+  }
+  function renderHeap(state) {
+    const kept = sortBestFirst(state.heap || []);
+    const seen = (state.seen || []).map(function (item) { return token(item, state.evicted && state.evicted.word === item.word ? "evicted" : ""); }).join("");
+    const best = state.result || kept;
+    const result = best.length ? '<ol class="result-list">' + best.map(function (item) { return "<li>" + esc(item.word) + " — " + item.score + "</li>"; }).join("") + "</ol>" : '<span class="callout">No items yet.</span>';
+    return '<p class="scene-kicker">K = 5 · incoming word: ' + (state.incoming ? esc(state.incoming.word) + " (" + state.incoming.score + ")" : "none") + "</p>" +
+      '<div class="subgrid"><div class="subpanel"><h4>Heap as a binary tree</h4>' + renderHeapSvg(state.heap || []) +
+      '<p>The root is the lowest score; on ties, the later alphabetical word is weaker.</p></div>' +
+      '<div class="subpanel"><h4>Items considered</h4><div class="token-list">' + (seen || '<span class="callout">None yet.</span>') + "</div>" +
+      (state.evicted ? '<p class="notice">Popped: ' + esc(state.evicted.word) + " (" + state.evicted.score + ")</p>" : "") + "</div>" +
+      '<div class="subpanel"><h4>Output order after reverse()</h4>' + result + "</div>" +
+      '<div class="subpanel"><h4>Tie rule</h4><p>For equal score 7, april comes before apron in the returned list. The heap removes the alphabetically later one first if it must discard a tie.</p></div></div>';
+  }
+  function renderArchitecture(active) {
+    const mark = function (name) { return active === name ? " active" : ""; };
+    return '<p class="scene-kicker">Two interfaces · one core data structure · one separate benchmark</p>' +
+      '<div class="route-map">' +
+        '<div class="route-row"><div class="route-card' + (active === "startup" || active === "menu" ? " active" : "") + '"><strong>Console UI</strong><small>main.cpp · menu</small></div><div class="route-arrow">→</div><div class="route-card' + mark("load") + '"><strong>Load records</strong><small>saved.txt, else dictionary.txt</small></div><div class="route-arrow">→</div><div class="route-card"><strong>Trie core</strong><small>Trie.h / Trie.cpp</small></div></div>' +
+        '<div class="route-row"><div class="route-card"><strong>Browser UI</strong><small>index.html</small></div><div class="route-arrow">→</div><div class="route-card' + mark("server") + '"><strong>HTTP routes</strong><small>Server.cpp</small></div><div class="route-arrow">→</div><div class="route-card"><strong>Trie + history</strong><small>same C++ structures</small></div></div>' +
+        '<div class="route-row"><div class="route-card' + mark("bench") + '"><strong>Benchmark</strong><small>bench.cpp</small></div><div class="route-arrow">→</div><div class="route-card"><strong>Trie + Naive</strong><small>same generated words</small></div><div class="route-arrow">→</div><div class="route-card"><strong>Compare</strong><small>correctness + average time</small></div></div>' +
+      "</div><p class=\"flow-caption\">The browser is a second front end. It does not replace the algorithms in Trie.cpp.</p>";
+  }
+  function renderFlow(active, full) {
+    const nodes = [
+      ["Load", "saved or dictionary file"],
+      ["Case 1", "prefix → suggest(prefix, 5)"],
+      ["Trie", "find prefix node"],
+      ["DFS + heap", "collect and keep top five"],
+      ["Print", "best suggestions first"],
+      ["History", "push the prefix"],
+      ["Case 5", "selection updates counts"],
+      ["Case 6", "show newest first"]
+    ];
+    const items = nodes.map(function (node, index) {
+      let cls = "flow-node";
+      if (index === active) cls += " active";
+      else if (index < active) cls += " done";
+      return '<div class="' + cls + '"><strong>' + esc(node[0]) + "</strong><span>" + esc(node[1]) + "</span></div>";
+    }).join("");
+    let bench = "";
+    if (full) {
+      bench = '<div class="subpanel" style="margin-top:10px"><h4>Separate measurement path</h4><div class="flow-grid">' +
+        '<div class="flow-node' + (active === 8 ? " active" : "") + '"><strong>bench.cpp</strong><span>generate words and queries</span></div>' +
+        '<div class="flow-node' + (active === 8 ? " active" : "") + '"><strong>Trie vs Naive</strong><span>compare exact outputs</span></div>' +
+        '<div class="flow-node' + (active === 8 ? " active" : "") + '"><strong>Average time</strong><span>microseconds per query</span></div></div>' +
+        '<p class="flow-caption">The benchmark is a separate executable path; it is not called from the console menu.</p></div>';
+    }
+    return '<p class="scene-kicker">' + (full ? "Console menu route · highlight follows this step" : "Project entry points") + '</p>' +
+      '<div class="flow-grid">' + items + "</div>" + bench +
+      (full && active === 5 ? '<p class="notice" style="margin-top:9px">In this CLI, case 1 pushes the prefix. Case 5 does not push the selected word into history.</p>' : "");
+  }
+  function renderCounts(state) {
+    return '<p class="scene-kicker">Word: apple · stored on its terminal Trie node</p>' +
+      '<div class="counter-grid">' +
+        '<div class="counter-card ' + (state.changed === "both" ? "changed" : "") + '"><strong>' + state.frequency + '</strong><span>frequency</span></div>' +
+        '<div class="counter-card ' + (state.changed === "search" || state.changed === "both" ? "changed" : "") + '"><strong>' + state.searches + '</strong><span>searchCount</span></div>' +
+      "</div>" +
+      '<div class="formula">recordSearch(\"apple\") → searchCount + 1</div>' +
+      '<div class="formula">incrementFrequency(\"apple\") → frequency + 1 and searchCount + 1</div>' +
+      (state.saved ? '<p class="notice">Saved row: apple ' + state.frequency + " " + state.searches + "</p>" : "");
+  }
+  function renderHistory(state) {
+    const items = state.items || [];
+    const cells = [];
+    for (let i = 0; i < 5; i++) {
+      let cls = "array-cell";
+      if (i === 0 && items.length === 5) cls += " oldest";
+      if (i === items.length - 1 && items.length) cls += " newest";
+      cells.push('<div class="' + cls + '"><span class="idx">[' + i + "]</span>" + (items[i] ? esc(items[i]) : "empty") + "</div>");
+    }
+    const output = (state.event === "show" ? items.slice().reverse() : []).map(function (word) { return "<span>" + esc(word) + "</span>"; }).join("");
+    return '<p class="scene-kicker">Capacity = 5 · oldest is at index 0 · newest is the top</p>' +
+      '<div class="subpanel"><h4>Backing array</h4><div class="array-row">' + cells.join("") + "</div>" +
+      '<p>count = ' + items.length + " · size() = " + items.length + " · isEmpty() = " + (items.length === 0 ? "true" : "false") +
+      (state.event ? " · event: " + esc(state.event) : "") + "</p></div>" +
+      (state.event === "show" ? '<div class="subpanel" style="margin-top:9px"><h4>show() output order</h4><div class="history-output">' + output + "</div></div>" : "") +
+      (state.event === "pop" ? '<p class="notice" style="margin-top:9px">pop() returned tree and reduced count by one.</p>' : "") +
+      '<p class="flow-caption">push ignores empty strings and an immediate repeat. A full push shifts left before writing the new item.</p>';
+  }
+  function renderNaive(state) {
+    if (state.mode === "records") {
+      const recordTokens = (state.records || []).map(function (item) {
+        return '<span class="token">' + esc(item.word) + '<span class="score">freq ' + item.score + "</span></span>";
+      }).join("");
+      return '<p class="scene-kicker">NaiveAutocomplete vector · ' + esc(state.label || "word, frequency") + "</p>" +
+        '<div class="subpanel"><h4>Stored pairs, in vector order</h4><div class="token-list">' + recordTokens + "</div>" +
+        '<p>Unlike the Trie, these entries are stored sequentially and operations scan the vector.</p></div>';
+    }
+    const rows = [
+      { word: "apple", score: 8 }, { word: "banana", score: 9 }, { word: "apply", score: 5 },
+      { word: "apt", score: 3 }, { word: "ape", score: 4 }
+    ];
+    const rowHtml = rows.map(function (item, index) {
+      const examined = index < state.examined;
+      const hit = item.word.indexOf("ap") === 0;
+      let cls = "scan-row";
+      if (index === state.examined - 1 && !state.sorted) cls += " current";
+      if (examined) cls += hit ? " hit" : " miss";
+      const mark = examined ? (hit ? "MATCH" : "skip") : "waiting";
+      return '<div class="' + cls + '"><span class="scan-index">' + (index + 1) + '</span><span>' + item.word + " · freq " + item.score + '</span><span class="match-mark">' + mark + "</span></div>";
+    }).join("");
+    const matches = rows.slice(0, state.examined).filter(function (item) { return item.word.indexOf("ap") === 0; });
+    const displayed = state.sorted ? sortBestFirst(matches).slice(0, K) : matches;
+    return '<p class="scene-kicker">prefix ap · vector has five example words</p>' +
+      '<div class="subgrid"><div class="subpanel"><h4>Scan every vector entry</h4><div class="scan-list">' + rowHtml + "</div></div>" +
+      '<div class="subpanel"><h4>' + (state.sorted ? "Sorted matches, then first K" : "Matches collected so far") + '</h4><ol class="result-list">' +
+      displayed.map(function (item) { return "<li>" + item.word + " — frequency " + item.score + "</li>"; }).join("") + "</ol>" +
+      '<p>Naive checks all N words before sorting the M matches.</p></div></div>';
+  }
+  function renderBenchmark(state) {
+    const labels = ["Choose dataset sizes", "Generate words", "Build structures", "Make 1,000 queries", "Check outputs", "Time queries", "Print ratio"];
+    const fills = labels.map(function (label, index) {
+      let cls = "flow-node";
+      if (index === state.active) cls += " active";
+      else if (index < state.active) cls += " done";
+      return '<div class="' + cls + '"><strong>' + (index + 1) + ". " + label + "</strong><span>" +
+        (index === state.active ? "current step" : index < state.active ? "completed" : "next") + "</span></div>";
+    }).join("");
+    return '<p class="scene-kicker">Dataset sizes: 1,000 · 10,000 · 100,000 words</p>' +
+      '<div class="flow-grid">' + fills + "</div>" +
+      '<div class="subgrid" style="margin-top:10px"><div class="subpanel"><h4>Inputs held in common</h4><div class="formula">same generated words + frequencies</div><div class="formula">same 1,000 three-letter prefixes</div><div class="formula">same K = 5</div></div>' +
+      '<div class="subpanel"><h4>What the output means</h4><div class="formula">avgMicros = total query-loop time ÷ query count</div><div class="formula">speedup = Naive average ÷ Trie average</div><div class="formula">Match = same words in the same order</div></div></div>' +
+      '<p class="notice" style="margin-top:10px">The code times Trie building, but the printed query averages compare suggestion calls. Do not describe build time as part of the query average.</p>';
+  }
+  function renderVisual(mod, step) {
+    const state = step.visual || {};
+    $("visualTitle").textContent = mod.id === "dfs" ? "Trie traversal" : mod.id === "history" ? "History array" : mod.id === "bench" ? "Benchmark stages" : "Algorithm state";
+    $("visualHint").textContent = mod.id === "suggest" || mod.id === "heap" ? "worked example · K = 5" : "";
+    if (state.kind === "architecture") return renderArchitecture(state.active);
+    if (state.kind === "trie") return renderTrie(state);
+    if (state.kind === "suggest") return renderSuggest(state);
+    if (state.kind === "dfs") return renderDfs(state);
+    if (state.kind === "heap") return renderHeap(state);
+    if (state.kind === "counts") return renderCounts(state);
+    if (state.kind === "history") return renderHistory(state);
+    if (state.kind === "naive") return renderNaive(state);
+    if (state.kind === "benchmark") return renderBenchmark(state);
+    if (state.kind === "full") return renderFlow(state.active, true);
+    return '<p class="callout">No state for this step.</p>';
+  }
+
+  function render() {
+    const mod = modules[moduleIndex];
+    const step = mod.steps[stepIndex];
+    $("moduleTitle").textContent = mod.title;
+    $("moduleDescription").textContent = mod.description;
+    $("stepCount").textContent = "Step " + (stepIndex + 1) + " of " + mod.steps.length;
+    $("narration").textContent = step.text;
+    $("complexity").innerHTML = "<strong>Remember:</strong> " + esc(mod.complexity);
+    $("executionTitle").textContent = mod.id === "history" ? "Function trace" : mod.id === "bench" ? "Benchmark trace" : "Call stack / execution";
+    $("executionHint").textContent = mod.id === "dfs" ? "newest frame is active" : "one step at a time";
+    renderCode(mod, step.line || 1);
+    renderFrames(mod, step);
+    $("visualStage").innerHTML = renderVisual(mod, step);
+    Array.prototype.forEach.call(nav.children, function (button, index) {
+      button.setAttribute("aria-selected", index === moduleIndex ? "true" : "false");
+      if (index === moduleIndex) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
+    $("prevBtn").disabled = stepIndex === 0;
+    $("nextBtn").disabled = stepIndex === mod.steps.length - 1;
+    $("lessonPanel").setAttribute("aria-labelledby", "tab-" + mod.id);
+    if (stepIndex === mod.steps.length - 1) stop();
+  }
+  function setModule(index) {
+    stop();
+    moduleIndex = index;
+    stepIndex = 0;
+    render();
+  }
+  function next() {
+    if (stepIndex < modules[moduleIndex].steps.length - 1) {
+      stepIndex++;
+      render();
+    } else stop();
+  }
+  function previous() {
+    stop();
+    if (stepIndex > 0) { stepIndex--; render(); }
+  }
+  function restart() {
+    stop();
+    stepIndex = 0;
+    render();
+  }
+  function play() {
+    if (stepIndex >= modules[moduleIndex].steps.length - 1) restart();
+    stop();
+    $("playBtn").textContent = "Ⅱ";
+    $("playBtn").setAttribute("aria-label", "Pause animation");
+    timer = window.setInterval(function () {
+      if (stepIndex >= modules[moduleIndex].steps.length - 1) { stop(); return; }
+      stepIndex++;
+      render();
+      if (stepIndex >= modules[moduleIndex].steps.length - 1) stop();
+    }, Number($("speedSelect").value));
+  }
+  function stop() {
+    if (timer) window.clearInterval(timer);
+    timer = null;
+    $("playBtn").textContent = "▶";
+    $("playBtn").setAttribute("aria-label", "Play animation");
+  }
+  $("prevBtn").addEventListener("click", previous);
+  $("nextBtn").addEventListener("click", function () { stop(); next(); });
+  $("restartBtn").addEventListener("click", restart);
+  $("playBtn").addEventListener("click", function () { timer ? stop() : play(); });
+  $("themeBtn").addEventListener("click", function () {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "light" : "dark");
+    $("themeBtn").textContent = dark ? "Dark theme" : "Light theme";
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.target.closest && event.target.closest("button, select, input, textarea, pre")) return;
+    if (event.key === "ArrowRight") { stop(); next(); }
+    else if (event.key === "ArrowLeft") previous();
+    else if (event.key === " ") { event.preventDefault(); timer ? stop() : play(); }
+  });
+  renderModuleTabs();
+  render();
+}());
+</script>
+</body>
+</html>
